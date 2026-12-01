@@ -95,7 +95,11 @@ DMS system sound effects are disabled as a suspend-safety workaround. When AC or
 8. restores the previously focused window; and
 9. releases the layout lock and keeps `swaybg` running as the service process.
 
-`display-topology-watcher.service` checks Niri every two seconds instead of relying on output-change events. It waits for two matching output signatures before acting. Signatures include connector, make, model, serial and logical geometry, so monitors exchanging the same `DP-1`/`DP-2` names are not mistaken for an unchanged setup. Both processes exclude outputs whose `logical` field is null, including the laptop panel with the lid closed.
+`display-topology-watcher.service` checks Niri and the kernel every two seconds instead of relying on output-change events. It waits for two matching output signatures before acting. Signatures include connector, kernel-reported make/model/serial and Niri's logical geometry, so monitors exchanging the same `DP-1`/`DP-2` names are not mistaken for an unchanged setup. Both processes exclude outputs whose `logical` field is null, including the laptop panel with the lid closed.
+
+Monitor identity comes from live Extended Display Identification Data (EDID) in `/sys/class/drm/card*-*/edid`. Niri can retain a previous monitor's model and serial on a connector after resume while correctly reporting the new monitor's modes. Trusting those labels made verification accept physically swapped workspaces. The helper checks each active connector's EDID header, base-block checksum and identity descriptors. It rejects missing, incomplete or ambiguous identities rather than falling back to Niri's cached labels. The reconciler logs model/serial disagreements. Its internal manufacturer value is the EDID three-letter code, not Niri's expanded make name.
+
+This is a **workspace-placement workaround**, not a compositor fix. It does not refresh Niri's identity cache or repair output positions, resolution or refresh rates. Stale identity-based output configuration can still reverse the logical left/right order or leave a gap that prevents the pointer crossing between screens. Compare the kernel identity with Niri's geometry before making a separately approved runtime position adjustment. The helper never changes output configuration.
 
 The watcher requests reconciliation for a settled topology change, a new managed application window, an incorrect workspace-to-monitor assignment or a stopped display service. This catches swapped workspace groups after resume even when both connector names remain unchanged. Manually moving a managed named workspace onto the wrong monitor is also corrected; unrelated workspaces are not checked.
 
@@ -105,7 +109,7 @@ The watcher requests reconciliation for a settled topology change, a new managed
 - The reconciler samples outputs after app startup rather than acting on an earlier snapshot. Each settling attempt uses at most twelve samples. It retries a changed topology or incorrect final workspace assignment up to three times.
 - The watcher makes at most three requests for a persistent mismatch. Correct placement with a running service, a new settled topology or a new managed window resets that budget. An already-correct layout does not trigger a restart.
 - Verification failure exits with status 75 and logs the expected assignments. Systemd does not automatically restart that status; the watcher's bounded budget controls recovery instead.
-- Watcher IPC reads have a five-second timeout. Three consecutive failed snapshots restart the watcher so it rediscovers the live Niri socket. Neither process restarts DMS or the compositor, changes output modes or overrides lid handling.
+- Watcher IPC reads have a five-second timeout. Three consecutive failed snapshots, including unreadable or ambiguous kernel identities, restart the watcher so it retries live state and rediscovers the Niri socket. Neither process restarts DMS or the compositor, changes output modes or overrides lid handling.
 
 Application placement uses observed Wayland app IDs:
 
@@ -129,6 +133,7 @@ Window rules provide initial placement. The reconciler normalizes existing windo
 | Lid suspend policy and native panel handling | `system/hardware.nix` and Niri |
 | Service wiring, app reflow, wallpaper and startup | `home/desktop/displays.nix` |
 | Topology settling, placement validation and bounded recovery | `home/desktop/display-layout.sh` |
+| Live kernel EDID identity and validation | `home/desktop/display-edid.sh` |
 | DMS bar, theme and idle policy | `home/desktop/dms.nix` |
 | Greeter | `system/desktop/dms-greeter.nix` |
 | P16s hardware profile, GPU drivers and PRIME offload | `flake.nix` (`nixos-hardware`) |
@@ -146,9 +151,10 @@ systemctl --user status configure-displays.service
 systemctl --user status display-topology-watcher.service
 ```
 
-Run the fixture regression tests with Bash and jq installed. They do not contact Niri or systemd, evaluate Nix, or change the desktop:
+Run the fixture regression tests with Bash, jq and GNU coreutils installed. They do not contact Niri or systemd, evaluate Nix, or change the desktop:
 
 ```bash
+bash tests/display-edid.test.sh
 bash tests/display-layout.test.sh
 ```
 
