@@ -1,8 +1,28 @@
 # Shared layout policy. Adapters supplied by displays.nix: niri_json,
-# layout_jq, layout_flock, layout_service_is_running and request_layout_reconciliation.
+# layout_jq, layout_kernel_identities, layout_flock, layout_service_is_running
+# and request_layout_reconciliation.
 
 read_layout_outputs() {
-  outputs=$(niri_json outputs) || return 1
+  local reported identities
+  reported=$(niri_json outputs) || return 1
+  identities=$(layout_kernel_identities "$reported") || return 1
+  # Niri may refresh modes but keep the PREVIOUS monitor's model and serial.
+  # Replace only local policy metadata; do not change compositor output state.
+  outputs=$(layout_jq -c --argjson kernel "$identities" '
+    with_entries(
+      if .value.logical != null then
+        .key as $connector |
+        if $kernel[$connector] == null then error("missing kernel output identity")
+        else .value += ($kernel[$connector] | {make, model, serial}) end
+      else . end)
+  ' <<<"$reported") || return 1
+  identity_disagreements=$(layout_jq -c --argjson kernel "$identities" '
+    [to_entries[] | select(.value.logical != null) |
+      .key as $connector | $kernel[$connector] as $live |
+      select(.value.model != $live.model or .value.serial != $live.serial) |
+      {connector: $connector, reported: (.value | {model, serial}),
+       kernel: ($live | {model, serial})}]
+  ' <<<"$reported") || return 1
   # Connector names alone miss monitors exchanging connectors on resume.
   signature=$(layout_jq -ce '
     [to_entries[] | select(.value.logical != null) |
@@ -82,6 +102,9 @@ reconcile_display_layout() {
     fi
     before=$signature
     echo "Reconciling display layout (attempt $attempt): $expected_workspaces"
+    if [ "$identity_disagreements" != '[]' ]; then
+      echo "Using live kernel EDID instead of stale Niri identities: $identity_disagreements"
+    fi
     if [ -n "$uw" ] && [ -n "$aw" ]; then
       arrange_docked
     else
@@ -125,7 +148,7 @@ watch_display_layout() {
       candidate=""
       failures=$((failures + 1))
       if [ "$failures" -ge 3 ]; then
-        echo "Display IPC failed three times; reconnecting watcher" >&2
+        echo "Display snapshot (IPC or kernel EDID) failed three times; retrying watcher" >&2
         return 1
       fi
       continue

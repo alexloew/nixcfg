@@ -31,7 +31,8 @@ wrong=$(jq 'map(.output = (if .output == "DP-1" then "DP-2" else "DP-1" end))' <
 
 reset_fixture() {
   test_tick=0 test_limit=12 test_watching=false test_busy_until=0
-  test_fail_outputs=false test_fail_workspaces=false
+  test_fail_outputs=false test_fail_workspaces=false test_fail_kernel=false
+  test_kernel_override=''
   test_repaired=false test_drift_tick=999 test_swap_on_first=false
   test_apply=true test_apply_request=false test_requests=0 test_arrangements=0
   test_window_tick=999 test_fix_on_request=0 test_service_active=true
@@ -70,6 +71,16 @@ niri_json() {
       ;;
     *) fail "unexpected IPC request: $*" ;;
   esac
+}
+# Existing scenarios use matching kernel metadata unless a test explicitly
+# supplies stale compositor labels and a different live hardware identity.
+layout_kernel_identities() {
+  [ "$test_fail_kernel" = false ] || return 1
+  if [ -n "$test_kernel_override" ]; then
+    printf '%s\n' "$test_kernel_override"
+  else
+    jq 'with_entries(.value |= {make,model,serial})' <<<"$1"
+  fi
 }
 layout_flock() {
   if [ "$1" = -n ] && [ "$test_tick" -le "$test_busy_until" ]; then return 1; fi
@@ -245,5 +256,40 @@ test_service_active=false
 run_watcher
 assert_equal "$test_requests" 3 "service recovery is bounded"
 echo 'PASS: settled topology changes, lock recovery and budget/service recovery'
+
+reset_fixture
+# Exact failure shape from the live incident: the IPC labels remain unchanged,
+# while the physical devices on those connectors have exchanged identities.
+read_layout_outputs
+cached_signature=$signature
+test_kernel_override=$(jq 'with_entries(.value |= {make,model,serial})' <<<"$swapped")
+read_layout_outputs
+assert_equal "$uw" DP-2 "live EDID overrides stale ultrawide label"
+assert_equal "$aw" DP-1 "live EDID overrides stale 27-inch label"
+[ "$signature" != "$cached_signature" ] || fail "kernel-only identity change invisible"
+assert_equal "$(jq length <<<"$identity_disagreements")" 2 "stale identities diagnosed"
+workspaces=$correct
+expect_status 1 layout_workspaces_match
+workspaces=$wrong
+layout_workspaces_match || fail "physical placement rejected with stale Niri labels"
+test_apply_request=true
+run_watcher
+assert_equal "$test_requests" 1 "stale-label placement self-heals once"
+# A correct physical layout stays untouched even while IPC labels are stale.
+test_requests=0 test_tick=0
+run_watcher
+assert_equal "$test_requests" 0 "correct physical layout is a no-op with stale labels"
+reconcile_display_layout
+assert_equal "$test_actual" "$(jq 'to_entries | map({name:.key,output:.value})' <<<"$expected_workspaces")" "reconciler follows live identity"
+reset_fixture
+test_fail_kernel=true
+expect_status 1 read_layout_outputs
+expect_status 1 run_watcher
+assert_equal "$test_requests" 0 "unreadable kernel identity never falls back to stale Niri"
+reset_fixture
+test_fail_kernel=true
+expect_status 75 reconcile_display_layout
+assert_equal "$test_arrangements" 0 "no moves without a valid kernel identity"
+echo 'PASS: kernel EDID overrides stale compositor labels without unsafe fallback'
 
 echo 'All display layout regression tests passed.'

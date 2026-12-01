@@ -46,6 +46,8 @@ let
   displayLayoutHelpers = ''
     niri_json() { ${pkgs.coreutils}/bin/timeout 5s ${niri}/bin/niri msg --json "$@"; }
     layout_jq() { ${pkgs.jq}/bin/jq "$@"; }
+    layout_od() { ${pkgs.coreutils}/bin/od "$@"; }
+    layout_kernel_identities() { read_drm_output_identities "$@"; }
     layout_flock() { ${pkgs.util-linux}/bin/flock "$@"; }
     layout_service_is_running() {
       ${pkgs.systemd}/bin/systemctl --user is-active --quiet configure-displays.service
@@ -53,6 +55,7 @@ let
     request_layout_reconciliation() {
       ${pkgs.systemd}/bin/systemctl --user --no-block restart configure-displays.service
     }
+    ${builtins.readFile ./display-edid.sh}
     ${builtins.readFile ./display-layout.sh}
   '';
 
