@@ -1,9 +1,9 @@
 # Display wallpaper, startup apps, and topology-aware workspace reconciliation.
 #
-# Niri owns output modes and positions in home/desktop/niri.nix. This module
-# never changes an external output mode, so it cannot recreate the old DRM
-# modeset/uevent restart loop. It only reads the active topology, arranges app
-# windows, and runs swaybg.
+# Niri owns modes, scales and transforms in home/desktop/niri.nix. The reconciler
+# restores the known external pair's left/right positions using live kernel
+# identities because connector names and cached Niri labels can swap on resume.
+# It never changes output modes, avoiding the old DRM modeset/uevent restart loop.
 
 { pkgs, niriPackage, ... }:
 
@@ -48,6 +48,9 @@ let
     layout_jq() { ${pkgs.jq}/bin/jq "$@"; }
     layout_od() { ${pkgs.coreutils}/bin/od "$@"; }
     layout_kernel_identities() { read_drm_output_identities "$@"; }
+    layout_set_position() {
+      ${pkgs.coreutils}/bin/timeout 5s ${niri}/bin/niri msg output "$1" position set "$2" "$3"
+    }
     layout_flock() { ${pkgs.util-linux}/bin/flock "$@"; }
     layout_service_is_running() {
       ${pkgs.systemd}/bin/systemctl --user is-active --quiet configure-displays.service
