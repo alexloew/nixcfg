@@ -88,28 +88,33 @@ DMS system sound effects are disabled as a suspend-safety workaround. When AC or
 1. discovers and validates the socket belonging to the live Niri process;
 2. checks that an output is active before launching missing Spotify, Obsidian, Chrome, Herdr Desktop and Slack processes;
 3. samples outputs again after app startup, waiting for four matching snapshots 0.5 seconds apart;
-4. creates three physical workspace columns when docked or the accepted collapsed laptop layout;
-5. normalizes workspace order, window-column order and sizes;
-6. removes empty named workspaces that do not belong in the active topology;
-7. verifies that the topology stayed unchanged and each managed workspace is on its intended monitor;
-8. restores the previously focused window; and
-9. releases the layout lock and keeps `swaybg` running as the service process.
+4. restores contiguous left/right positions for the known external pair, then resamples before moving windows;
+5. creates three physical workspace columns when docked or the accepted collapsed laptop layout;
+6. normalizes workspace order, window-column order and sizes;
+7. removes empty named workspaces that do not belong in the active topology;
+8. verifies the topology, managed output positions and workspace ownership;
+9. restores the previously focused window; and
+10. releases the layout lock and keeps `swaybg` running as the service process.
 
 `display-topology-watcher.service` checks Niri and the kernel every two seconds instead of relying on output-change events. It waits for two matching output signatures before acting. Signatures include connector, kernel-reported make/model/serial and Niri's logical geometry, so monitors exchanging the same `DP-1`/`DP-2` names are not mistaken for an unchanged setup. Both processes exclude outputs whose `logical` field is null, including the laptop panel with the lid closed.
 
 Monitor identity comes from live Extended Display Identification Data (EDID) in `/sys/class/drm/card*-*/edid`. Niri can retain a previous monitor's model and serial on a connector after resume while correctly reporting the new monitor's modes. Trusting those labels made verification accept physically swapped workspaces. The helper checks each active connector's EDID header, base-block checksum and identity descriptors. It rejects missing, incomplete or ambiguous identities rather than falling back to Niri's cached labels. The reconciler logs model/serial disagreements. Its internal manufacturer value is the EDID three-letter code, not Niri's expanded make name.
 
-This is a **workspace-placement workaround**, not a compositor fix. It does not refresh Niri's identity cache or repair output positions, resolution or refresh rates. Stale identity-based output configuration can still reverse the logical left/right order or leave a gap that prevents the pointer crossing between screens. Compare the kernel identity with Niri's geometry before making a separately approved runtime position adjustment. The helper never changes output configuration.
+The workaround restores both **workspace placement and external monitor positions**. A temporary position command targets a connector, not a physical monitor. When connectors swap after wake, a previously correct override can reverse the monitors and leave a gap that blocks pointer crossing—even while workspace ownership is correct.
 
-The watcher requests reconciliation for a settled topology change, a new managed application window, an incorrect workspace-to-monitor assignment or a stopped display service. This catches swapped workspace groups after resume even when both connector names remain unchanged. Manually moving a managed named workspace onto the wrong monitor is also corrected; unrelated workspaces are not checked.
+When both known external monitors are active, the reconciler places the physical AW3423DWF ultrawide at `(0,0)` and the AW2725DF at `(ultrawide logical width,0)`. Using observed logical width keeps their shared edge contiguous without changing resolution or scale. It sends position commands only for mismatched outputs. It sends no position commands for the laptop panel, unrelated displays or single-output fallback layouts; Niri retains their position policy. Missing or ambiguous identities and invalid widths defer reconciliation rather than guessing. Manual position changes to the managed external pair are also corrected.
+
+This is not a compositor fix: it does not refresh Niri's identity cache or change resolution, refresh rate, scale, transform or lid policy.
+
+The watcher requests reconciliation for a settled identity/size/scale/transform change, a new managed application window, incorrect managed output positions or workspace ownership, or a stopped display service. Position-only changes do not cause another app reflow once geometry is correct. This catches swapped workspace groups and pointer-blocking gaps after resume even when connector names remain unchanged. Unrelated workspaces are not checked.
 
 ### Resume recovery and loop prevention
 
 - A shared runtime lock prevents the watcher from interrupting an in-progress layout pass. Temporary staging workspaces cannot trigger another restart. A crash releases the lock, and `swaybg` does not inherit it.
-- The reconciler samples outputs after app startup rather than acting on an earlier snapshot. Each settling attempt uses at most twelve samples. It retries a changed topology or incorrect final workspace assignment up to three times.
-- The watcher makes at most three requests for a persistent mismatch. Correct placement with a running service, a new settled topology or a new managed window resets that budget. An already-correct layout does not trigger a restart.
+- The reconciler samples outputs after app startup rather than acting on an earlier snapshot. Each settling attempt uses at most twelve samples. After position commands, it settles again and checks identity, dimensions and positions before moving windows. It retries a failed position repair, changed topology or incorrect final assignment up to three times.
+- The watcher makes at most three requests for a persistent mismatch. Correct positions and workspace ownership with a running service, a new settled topology or a new managed window resets that budget. An already-correct layout does not trigger a restart.
 - Verification failure exits with status 75 and logs the expected assignments. Systemd does not automatically restart that status; the watcher's bounded budget controls recovery instead.
-- Watcher IPC reads have a five-second timeout. Three consecutive failed snapshots, including unreadable or ambiguous kernel identities, restart the watcher so it retries live state and rediscovers the Niri socket. Neither process restarts DMS or the compositor, changes output modes or overrides lid handling.
+- Watcher IPC reads and output-position commands have a five-second timeout. Three consecutive failed snapshots, including unreadable or ambiguous kernel identities, restart the watcher so it retries live state and rediscovers the Niri socket. Neither process restarts DMS or the compositor, changes output modes or overrides lid handling.
 
 Application placement uses observed Wayland app IDs:
 
@@ -127,7 +132,8 @@ Window rules provide initial placement. The reconciler normalizes existing windo
 
 | Concern | File |
 |---|---|
-| Output mode, scale and position | `home/desktop/niri.nix` |
+| Declared output mode, scale, transform and baseline position | `home/desktop/niri.nix` |
+| Live identity-based position recovery for the external pair | `home/desktop/display-layout.sh` |
 | Named workspace/output mapping | `home/desktop/niri.nix` |
 | App placement and opacity | `home/desktop/niri.nix` |
 | Lid suspend policy and native panel handling | `system/hardware.nix` and Niri |
@@ -139,9 +145,11 @@ Window rules provide initial placement. The reconciler normalizes existing windo
 | P16s hardware profile, GPU drivers and PRIME offload | `flake.nix` (`nixos-hardware`) |
 | NVIDIA suspend and runtime power policy | `system/nvidia.nix` |
 
-There is deliberately no DRM hotplug udev rule that restarts `configure-displays.service`. A previous rule formed a modeset/uevent restart loop during boot. Niri now applies declared output configuration natively when outputs connect.
+There is deliberately no DRM hotplug udev rule that restarts `configure-displays.service`. A previous rule formed a modeset/uevent restart loop during boot. Niri applies declared output configuration natively when outputs connect; the reconciler repairs only the known external pair's positions when stale identity or connector overrides leave them wrong.
 
 ## Inspect the live layout
+
+Manual commands use the terminal's `NIRI_SOCKET`. A stale value can report "No such file or directory" even while Niri is running; discover and validate a live socket before issuing manual IPC. The services do this themselves rather than trusting their inherited environment.
 
 ```bash
 niri msg outputs
