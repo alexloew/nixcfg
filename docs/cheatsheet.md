@@ -18,11 +18,11 @@
 
 | Key | Workspace |
 |---|---|
-| `Super+1` | `notes` — Obsidian on the laptop |
-| `Super+2` | `media` — Spotify in the center, below Slack |
+| `Super+1` | `notes` — Obsidian on the 27-inch, between Slack and Spotify |
+| `Super+2` | `media` — Spotify on the 27-inch, below Obsidian |
 | `Super+3` | `web` — Chrome on the left, above Herdr Desktop |
 | `Super+4` | `terminal` — Herdr Desktop on the left |
-| `Super+5` | `chat` — Slack in the center, above Spotify |
+| `Super+5` | `chat` — Slack on the 27-inch, above Obsidian |
 | `Super+Shift+1..5` | Move the focused column to the named workspace |
 | `Super+6..9`, `Super+0` | Focus indexed workspace 6–10 |
 | `Super+Shift+6..9`, `Super+Shift+0` | Move the focused column to indexed workspace 6–10 |

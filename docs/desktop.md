@@ -20,27 +20,26 @@ Niri owns outputs, workspaces, window rules and navigation. DMS owns the bar, la
 | Center | `DP-2` | Dell AW2725DF | `3440,0` | 2560×1440 at 143.969 Hz |
 | Right | `eDP-1` | Samsung laptop panel | `6000,0` when all outputs are present | 3840×2400 at scale 2 |
 
-Output geometry is declared in `home/desktop/niri.nix`, matched by make/model/serial because connector names can swap. `home/desktop/displays.nix` detects models only to assign wallpapers; it does not issue mode or position changes.
+Output geometry is declared in `home/desktop/niri.nix`, matched by make/model/serial because connector names can swap. The display reconciler uses live kernel identity to assign workspaces and wallpapers and repair the known external pair's positions. It does not change modes, scale or transform.
 
 ## Named workspaces
 
 | Key | Workspace | Preferred output | Application |
 |---|---|---|---|
-| `Super+1` | `notes` | `eDP-1` / laptop | Obsidian |
-| `Super+2` | `media` | AW2725DF / center, below `chat` | Spotify |
+| `Super+1` | `notes` | AW2725DF / 27-inch, between `chat` and `media` | Obsidian |
+| `Super+2` | `media` | AW2725DF / 27-inch, below `notes` | Spotify |
 | `Super+3` | `web` | AW3423DWF / left, top | Chrome |
 | `Super+4` | `terminal` | AW3423DWF / left, below `web` | Herdr Desktop |
 | `Super+5` | `chat` | AW2725DF / center, top | Slack |
 
 `Super+Shift+1` through `Super+Shift+5` move a column to the corresponding named workspace.
 
-When docked, Niri has three side-by-side physical workspace columns:
+With both known external monitors connected, the managed workspaces form two side-by-side columns:
 
 - **Left, 34-inch:** `web` above `terminal` — Chrome above Herdr Desktop.
-- **Center, 27-inch:** `chat` above `media` — Slack above Spotify.
-- **Laptop:** `notes` — Obsidian.
+- **27-inch:** `chat`, `notes`, `media` — Slack above Obsidian above Spotify.
 
-Each app occupies its own full-size workspace. “Above” refers to workspace order in the overview, not two windows sharing the screen. The named-workspace keybindings remain unchanged.
+Each app occupies its own full-size workspace. “Above” refers to workspace order in the overview, not two windows sharing the screen. The named-workspace keybindings remain unchanged. Opening the laptop lid does not move Obsidian: `notes` stays on the 27-inch. The laptop panel remains available for other workspaces.
 
 With only the laptop panel connected, Niri cannot preserve multiple physical workspace columns. The reconciler therefore reproduces the accepted overview layout, excluding the extra empty workspace at the top:
 
@@ -50,7 +49,7 @@ With only the laptop panel connected, Niri cannot preserve multiple physical wor
 | 2 | `web` | Obsidian, Chrome and Slack as horizontal window columns |
 | 3 | `terminal` | Herdr Desktop |
 
-The dock-only `notes` and `chat` names are removed after Obsidian and Slack merge into `web`. Niri retains its required empty spare workspace. When DP-1 and DP-2 return, the reconciler restores the five workspaces into their three preferred physical workspace columns.
+The dock-only `notes` and `chat` names are removed after Obsidian and Slack merge into `web`. Niri retains its required empty spare workspace. This existing collapsed layout also applies to single-external fallback. When both known external monitors return, the reconciler restores the five workspaces onto those two monitors.
 
 ## Lid behavior
 
@@ -69,32 +68,32 @@ DMS system sound effects are disabled as a suspend-safety workaround. When AC or
 1. Niri disconnects `eDP-1` from the kernel lid state.
 2. The topology watcher observes the changed active-output signature.
 3. The topology-aware display service restarts.
-4. The left and center workspace columns remain unchanged.
-5. Obsidian moves into a full-width window column to the right of Chrome on `web`.
-6. The empty displaced `notes` workspace is removed and the previously active window regains focus.
+4. Both external workspace columns remain unchanged; Obsidian stays on `notes`, between `chat` and `media` on the 27-inch.
+5. The previously active window regains focus, with Chrome as the fallback.
 
 ### Lid open
 
 1. Niri reconnects `eDP-1` directly from the kernel lid state.
 2. The topology watcher restarts the display reconciler.
-3. `notes` is recreated on the laptop panel.
-4. Obsidian returns to `notes`.
-5. The normal docked application layout is restored.
+3. With both external monitors connected, the two external workspace columns remain unchanged, including `notes` on the 27-inch.
+4. The laptop panel is available for other workspaces, and the previously active window regains focus, with Chrome as the fallback.
 
 ## Startup applications
 
 `configure-displays.service` starts with the graphical session. It:
 
 1. discovers and validates the socket belonging to the live Niri process;
-2. checks that an output is active before launching missing Spotify, Obsidian, Chrome, Herdr Desktop and Slack processes;
+2. checks that an output is active, captures the focused window, then launches missing Spotify, Obsidian, Chrome, Herdr Desktop and Slack processes;
 3. samples outputs again after app startup, waiting for four matching snapshots 0.5 seconds apart;
 4. restores contiguous left/right positions for the known external pair, then resamples before moving windows;
-5. creates three physical workspace columns when docked or the accepted collapsed laptop layout;
+5. creates the two external workspace columns when docked or the accepted collapsed laptop layout;
 6. normalizes workspace order, window-column order and sizes;
 7. removes empty named workspaces that do not belong in the active topology;
 8. verifies the topology, managed output positions and workspace ownership;
-9. restores the previously focused window; and
+9. restores the captured window if it still exists, otherwise focuses Chrome; and
 10. releases the layout lock and keeps `swaybg` running as the service process.
+
+Focus comes from a single snapshot before app startup, not from the last window moved during layout. Reconnect can temporarily report no focused window, and the original window can close; both cases use Chrome as the fallback. The helper verifies actual focus after IPC and retries at most three times, including a short wait for queued focus events. It issues no focus command if neither target exists. Failed passes also attempt focus cleanup without masking their original exit status; zero-output deferrals skip focus entirely. Focus failure does not restart an otherwise correct layout, and no focus enforcement continues after the pass.
 
 `display-topology-watcher.service` checks Niri and the kernel every two seconds instead of relying on output-change events. It waits for two matching output signatures before acting. Signatures include connector, kernel-reported make/model/serial and Niri's logical geometry, so monitors exchanging the same `DP-1`/`DP-2` names are not mistaken for an unchanged setup. Both processes exclude outputs whose `logical` field is null, including the laptop panel with the lid closed.
 
@@ -164,6 +163,8 @@ Run the fixture regression tests with Bash, jq and GNU coreutils installed. They
 ```bash
 bash tests/display-edid.test.sh
 bash tests/display-layout.test.sh
+bash tests/display-docked.test.sh
+bash tests/display-focus.test.sh
 ```
 
 Validate generated KDL before activation:

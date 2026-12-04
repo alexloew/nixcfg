@@ -26,7 +26,7 @@ single=$(jq '.["DP-2"].logical = null' <<<"$docked")
 opened=$(jq '.["eDP-1"].logical = {x:6000,y:0,width:1920,height:1200,scale:2}' <<<"$docked")
 laptop=$(jq '.["DP-1"].logical = null | .["DP-2"].logical = null' <<<"$opened")
 no_outputs=$(jq 'map_values(.logical = null)' <<<"$docked")
-correct='[{"name":"web","output":"DP-1"},{"name":"terminal","output":"DP-1"},{"name":"chat","output":"DP-2"},{"name":"media","output":"DP-2"}]'
+correct='[{"name":"web","output":"DP-1"},{"name":"terminal","output":"DP-1"},{"name":"chat","output":"DP-2"},{"name":"notes","output":"DP-2"},{"name":"media","output":"DP-2"}]'
 wrong=$(jq 'map(.output = (if .output == "DP-1" then "DP-2" else "DP-1" end))' <<<"$correct")
 
 reset_fixture() {
@@ -145,8 +145,13 @@ read_layout_outputs
 assert_equal "$uw" DP-1 "ultrawide selection"
 assert_equal "$aw" DP-2 "27-inch selection"
 assert_equal "$edp" '' "closed panel excluded"
+assert_equal "$(jq -r .notes <<<"$expected_workspaces")" DP-2 "Obsidian stays on the 27-inch with lid closed"
 workspaces=$correct
 layout_workspaces_match || fail "correct placement rejected"
+workspaces=$(jq 'map(select(.name != "notes"))' <<<"$correct")
+expect_status 1 layout_workspaces_match # docked notes is required even with the lid closed
+workspaces=$(jq 'map(if .name == "notes" then .output = "DP-1" else . end)' <<<"$correct")
+expect_status 1 layout_workspaces_match # reject notes alone on the wrong active external
 workspaces=$wrong
 expect_status 1 layout_workspaces_match
 original_signature=$signature
@@ -167,13 +172,15 @@ echo 'PASS: identity-aware signatures and swapped placement detection'
 reset_fixture
 test_outputs=( "$opened" )
 read_layout_outputs
-assert_equal "$(jq -r .notes <<<"$expected_workspaces")" eDP-1 "open lid notes target"
+assert_equal "$(jq -r .notes <<<"$expected_workspaces")" DP-2 "open lid does not move notes off the 27-inch"
 apply_expected_placement
 workspaces=$test_actual
 layout_workspaces_match || fail "open lid placement rejected"
 test_outputs=( "$docked" )
 read_layout_outputs
-expect_status 1 layout_workspaces_match # stale notes must be removed
+layout_workspaces_match || fail "lid close must preserve the docked notes target"
+workspaces=$(jq 'map(if .name == "notes" then .output = "eDP-1" else . end)' <<<"$correct")
+expect_status 1 layout_workspaces_match # notes on the laptop is no longer docked policy
 for fixture in "$single" "$laptop"; do
   test_outputs=( "$fixture" )
   read_layout_outputs
@@ -181,6 +188,8 @@ for fixture in "$single" "$laptop"; do
   apply_expected_placement
   workspaces=$test_actual
   layout_workspaces_match || fail "fallback placement rejected"
+  workspaces=$(jq --arg output "$fallback_output" '. + [{name:"notes",output:$output}]' <<<"$workspaces")
+  expect_status 1 layout_workspaces_match # fallback must still remove dock-only names
 done
 echo 'PASS: lid-open/closed and single-output policy'
 

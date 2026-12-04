@@ -60,12 +60,18 @@
           };
         }
 
-        # Named workspaces form three physical workspace columns when docked:
-        # web above terminal on the left, chat above media in the center, and
-        # notes on the laptop. The reconciler defines the laptop-only collapse.
+        # Docked workspace columns: web above terminal on the ultrawide;
+        # chat, notes, media on the 27-inch, independent of laptop lid state.
+        # The reconciler defines the laptop-only collapse.
         {
           workspace = {
             _args = [ "chat" ];
+            open-on-output = "Dell Inc. AW2725DF 92Q6ZZ3";
+          };
+        }
+        {
+          workspace = {
+            _args = [ "notes" ];
             open-on-output = "Dell Inc. AW2725DF 92Q6ZZ3";
           };
         }
@@ -85,12 +91,6 @@
           workspace = {
             _args = [ "terminal" ];
             open-on-output = "Dell Inc. AW3423DWF GF0C2S3";
-          };
-        }
-        {
-          workspace = {
-            _args = [ "notes" ];
-            open-on-output = "Samsung Display Corp. 0x4165 Unknown";
           };
         }
 
