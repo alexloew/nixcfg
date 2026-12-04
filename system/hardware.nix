@@ -17,8 +17,8 @@
   services.printing.enable = true;
 
   # Lid-close behavior:
-  # - Docked (external displays connected): ignore. Niri disconnects eDP-1 and
-  #   the topology watcher moves Obsidian beside Chrome on the external outputs.
+  # - Docked (external displays connected): ignore. Niri disconnects eDP-1;
+  #   Obsidian stays between Slack and Spotify on the 27-inch external display.
   # - Undocked (battery or AC, no external displays): suspend, so the laptop
   #   does not burn its battery sitting in a bag with the lid closed.
   # logind lid options moved under services.logind.settings.Login in nixpkgs.

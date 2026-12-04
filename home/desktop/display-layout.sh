@@ -41,10 +41,9 @@ read_layout_outputs() {
   fi
 
   expected_workspaces=$(layout_jq -cn --arg uw "$uw" --arg aw "$aw" \
-    --arg edp "$edp" --arg fallback "$fallback_output" '
+    --arg fallback "$fallback_output" '
       if $uw != "" and $aw != "" then
-        {web: $uw, terminal: $uw, chat: $aw, media: $aw}
-        + (if $edp != "" then {notes: $edp} else {} end)
+        {web: $uw, terminal: $uw, chat: $aw, notes: $aw, media: $aw}
       elif $fallback != "" then
         {web: $fallback, terminal: $fallback, media: $fallback}
       else {} end

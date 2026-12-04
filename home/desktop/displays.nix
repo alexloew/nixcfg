@@ -70,6 +70,10 @@ let
     wait_for_niri || exit 1
 
     ${displayLayoutHelpers}
+    layout_focus_window() {
+      ${pkgs.coreutils}/bin/timeout 5s ${niri}/bin/niri msg action focus-window --id "$1"
+    }
+    ${builtins.readFile ./display-focus.sh}
     exec 9>"$XDG_RUNTIME_DIR/nixcfg-display-layout.lock"
     layout_flock -x 9 || exit 1
     # Do not launch applications while suspend leaves us without a display.
@@ -80,11 +84,9 @@ let
       exit 0
     fi
 
-    focused_window_id=$(
-      ${niri}/bin/niri msg --json windows 2>/dev/null \
-        | ${pkgs.jq}/bin/jq -r '.[] | select(.is_focused) | .id' \
-        | ${pkgs.coreutils}/bin/head -n 1
-    )
+    capture_layout_focus
+    # Best-effort focus cleanup on failure/exit preserves the original status.
+    trap 'restore_layout_focus || true' EXIT
 
     window_ids_for_app() {
       local app_id="$1"
@@ -172,21 +174,22 @@ let
 
     arrange_docked() {
       ensure_named_workspace "chat" "$aw"
+      ensure_named_workspace "notes" "$aw"
       ensure_named_workspace "media" "$aw"
       ensure_named_workspace "web" "$uw"
       ensure_named_workspace "terminal" "$uw"
-      [ -z "$edp" ] || ensure_named_workspace "notes" "$edp"
       ensure_named_workspace "layout-staging" "$uw"
 
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "chat" "$aw"
+      ${niri}/bin/niri msg action move-workspace-to-monitor --reference "notes" "$aw"
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "media" "$aw"
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "web" "$uw"
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "terminal" "$uw"
-      [ -z "$edp" ] || ${niri}/bin/niri msg action move-workspace-to-monitor --reference "notes" "$edp"
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "layout-staging" "$uw"
 
-      # Build three physical workspace columns: Chrome above Herdr Desktop on
-      # the left, Slack above Spotify in the center, and Obsidian on the laptop.
+      # Build two external workspace columns: Chrome above Herdr Desktop on
+      # the ultrawide; Slack, Obsidian and Spotify on the 27-inch. Opening the
+      # laptop lid does not change these assignments.
       move_app_to_workspace "spotify" "layout-staging"
       move_app_to_workspace "md.Obsidian" "layout-staging"
       move_app_to_workspace "google-chrome" "layout-staging"
@@ -194,37 +197,30 @@ let
       move_app_to_workspace "slack" "layout-staging"
 
       move_app_to_workspace "slack" "chat"
+      move_app_to_workspace "md.Obsidian" "notes"
       move_app_to_workspace "spotify" "media"
       move_app_to_workspace "google-chrome" "web"
       move_app_to_workspace "herdr-app" "terminal"
 
       set_app_window_height "slack" "100%"
+      set_app_window_height "md.Obsidian" "100%"
       set_app_window_height "spotify" "100%"
       set_app_window_height "google-chrome" "100%"
       set_app_window_height "herdr-app" "100%"
       set_app_column_width "slack" "100%"
+      set_app_column_width "md.Obsidian" "100%"
       set_app_column_width "spotify" "100%"
       set_app_column_width "google-chrome" "100%"
       set_app_column_width "herdr-app" "100%"
 
       ${niri}/bin/niri msg action move-workspace-to-index --reference "chat" 1
-      ${niri}/bin/niri msg action move-workspace-to-index --reference "media" 2
+      ${niri}/bin/niri msg action move-workspace-to-index --reference "notes" 2
+      ${niri}/bin/niri msg action move-workspace-to-index --reference "media" 3
       ${niri}/bin/niri msg action move-workspace-to-index --reference "web" 1
       ${niri}/bin/niri msg action move-workspace-to-index --reference "terminal" 2
-
-      if [ -n "$edp" ]; then
-        move_app_to_workspace "md.Obsidian" "notes"
-        ${niri}/bin/niri msg action move-workspace-to-index --reference "notes" 1
-      else
-        move_app_to_workspace "md.Obsidian" "web"
-        remove_named_workspace "notes"
-      fi
-      set_app_window_height "md.Obsidian" "100%"
-      set_app_column_width "md.Obsidian" "100%"
       remove_named_workspace "layout-staging"
 
       ${niri}/bin/niri msg action focus-workspace "chat" || true
-      [ -z "$edp" ] || ${niri}/bin/niri msg action focus-workspace "notes" || true
       ${niri}/bin/niri msg action focus-workspace "web" || true
     }
 
@@ -241,7 +237,7 @@ let
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "media" "$output"
       ${niri}/bin/niri msg action move-workspace-to-monitor --reference "layout-staging" "$output"
 
-      # Collapse the three physical workspace columns into the exact laptop
+      # Collapse the external workspace columns into the exact laptop
       # representation selected in the overview.
       move_app_to_workspace "spotify" "layout-staging"
       move_app_to_workspace "md.Obsidian" "layout-staging"
@@ -289,15 +285,17 @@ let
     layout_result=$?
     case "$layout_result" in
       0) ;;
-      2) exit 0 ;; # No active outputs during suspend; the watcher will retry.
+      2) # No active outputs during suspend; do not issue focus commands.
+        trap - EXIT
+        exit 0
+        ;;
       *) exit "$layout_result" ;;
     esac
 
-    # Layout operations temporarily move focus. Restore the window that was
-    # active before reconciliation instead of imposing an application choice.
-    if [ -n "$focused_window_id" ]; then
-      ${niri}/bin/niri msg action focus-window --id "$focused_window_id" || true
-    fi
+    # Restore the surviving pre-layout window, or Chrome if no such window is
+    # available. Focus failure must not restart an otherwise correct layout.
+    restore_layout_focus || true
+    trap - EXIT
 
     wp="$HOME/.local/share/wallpapers"
     swaybg_args=()
