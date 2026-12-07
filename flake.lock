@@ -102,18 +102,20 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "smallstep-nur": "smallstep-nur"
+        "smallstep-nur": "smallstep-nur",
+        "sops-nix": "sops-nix"
       },
       "locked": {
-        "lastModified": 1794260064,
-        "narHash": "sha256-9+bvPUNG/pEGzofY+Bfr95GcPwPOcmV4sESi7LduE5E=",
-        "ref": "refs/heads/main",
-        "rev": "b5afb1c00cc4129a2eed4e0f2d158ba73b3a5e9e",
-        "revCount": 517,
+        "lastModified": 1796616738,
+        "narHash": "sha256-mKNpiXMnlThCFDRt/1+qPtxZMYh3kLclR7d5k56M4Cs=",
+        "ref": "feat/falcon-sensor",
+        "rev": "2b1555941866cac78cfb1181b6c66da30bfc9d40",
+        "revCount": 533,
         "type": "git",
         "url": "https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core"
       },
       "original": {
+        "ref": "feat/falcon-sensor",
         "type": "git",
         "url": "https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core"
       }
@@ -1229,17 +1231,38 @@
         ]
       },
       "locked": {
-        "lastModified": 1793217553,
-        "narHash": "sha256-wrNvQeUGE3lOl7Ldon4rkWl1uq4KXcYg/uyPoEXHDrM=",
+        "lastModified": 1796061805,
+        "narHash": "sha256-gzUfeLJP/59oA63xcV+bFlm8FNI1+XgZD4oivzkbLlU=",
         "ref": "refs/heads/main",
-        "rev": "62b96291b6b4b25615ef0eeb867b70736770f9a4",
-        "revCount": 146,
+        "rev": "716c739c542b65624da17e6766617f2033871b8e",
+        "revCount": 147,
         "type": "git",
         "url": "https://github.com/smallstep/nur.git"
       },
       "original": {
         "type": "git",
         "url": "https://github.com/smallstep/nur.git"
+      }
+    },
+    "sops-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "core",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796303628,
+        "narHash": "sha256-iTiR9jR4eQz71CPCpaVSbSRzKqRfwcEDDriQ+GNHLio=",
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "rev": "d797e27c9d03344ffafabb8552549441517b04df",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "type": "github"
       }
     },
     "systems": {

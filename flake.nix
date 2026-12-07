@@ -26,9 +26,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Netflix corporate baseline: device identity and endpoint management
+    # Netflix corporate baseline: test Falcon from nixcfg-core PR #112.
     core = {
-      url = "git+https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core";
+      url = "git+https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core?ref=feat/falcon-sensor";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -86,8 +86,14 @@
             home-manager.users.alexloewenthal = import ./home;
           }
 
-          # Netflix corporate baseline (Smallstep device identity and Fleet)
+          # Netflix corporate baseline (Smallstep, Fleet and Falcon).
           inputs.core.nixosModules.corp-base
+          {
+            # Ciphertext only; provision the matching age identity separately
+            # at /var/lib/sops-nix/key.txt. Initial startup requires a reboot.
+            nflx.core.falconSensor.secretsFile = "${inputs.core}/secrets/falcon.yaml";
+            nflx.core.falconSensor.cloud = "us-2";
+          }
 
           # Orbit becomes active before osquery creates its manager socket.
           # Wait before Core's route helper applies the step-agent ACL; otherwise
