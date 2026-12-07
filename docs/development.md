@@ -57,6 +57,7 @@ Shared Netflix modules provide organization-specific tools such as Newt, Metatro
 - `sops.age.generateKey = false` keeps automatic key generation disabled. Provision or restore this identity separately; a new identity cannot decrypt secrets encrypted to the old one.
 - Tmpfiles rules keep the directory root-owned with mode `0700` and the existing key root-owned with mode `0600`. They do not create the key file or change its contents.
 - SSH host-key discovery is disabled for both age and GnuPG; only the explicit age identity is configured.
+- Core follows the root `sops-nix` input so both module import sites use the same SOPS instance.
 - Keep a recovery copy in a secure vault, such as 1Password. Do not commit the private key or embed it in Nix expressions. Vault sign-in and backup remain manual.
 
 `system/secrets.nix` does not declare application secrets. Core manages the Falcon secret declarations, and `flake.nix` selects its encrypted secrets file. For additional endpoint-owned secrets, add public `age1…` recipients to a local `.sops.yaml` and commit only SOPS-encrypted files. The private identity must remain outside Git and the Nix store.

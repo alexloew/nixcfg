@@ -5,6 +5,7 @@ let
   };
   system = import ../system/default.nix { config = { }; pkgs = { }; };
   flake = import ../flake.nix;
+  lock = builtins.fromJSON (builtins.readFile ../flake.lock);
 in
 {
   existingKeyPath = secrets.sops.age.keyFile == "/var/lib/sops-nix/key.txt";
@@ -19,6 +20,9 @@ in
   systemImportsSecrets = builtins.elem ../system/secrets.nix system.imports;
   declaredSopsInput = flake.inputs.sops-nix.url == "github:Mic92/sops-nix";
   followsExistingNixpkgs = flake.inputs.sops-nix.inputs.nixpkgs.follows == "nixpkgs";
+  coreSharesRootSops =
+    flake.inputs.core.inputs.sops-nix.follows == "sops-nix"
+    && lock.nodes.core.inputs.sops-nix == [ "sops-nix" ];
   sopsModuleWired = builtins.replaceStrings
     [ "inputs.sops-nix.nixosModules.sops" ] [ "" ]
     (builtins.readFile ../flake.nix) != builtins.readFile ../flake.nix;

@@ -34,6 +34,8 @@
     core = {
       url = "git+https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core";
       inputs.nixpkgs.follows = "nixpkgs";
+      # Both module import sites must use the same SOPS flake instance.
+      inputs.sops-nix.follows = "sops-nix";
     };
 
     # herdr - terminal workspace manager / multiplexer for AI coding agents

@@ -103,7 +103,9 @@
           "nixpkgs"
         ],
         "smallstep-nur": "smallstep-nur",
-        "sops-nix": "sops-nix"
+        "sops-nix": [
+          "sops-nix"
+        ]
       },
       "locked": {
         "lastModified": 1796616738,
