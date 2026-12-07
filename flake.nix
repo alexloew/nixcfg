@@ -99,8 +99,9 @@
           inputs.core.nixosModules.corp-base
           {
             # Ciphertext only; provision the matching age identity separately
-            # at /var/lib/sops-nix/key.txt. Initial startup requires a reboot.
+            # at /var/lib/sops-nix/nixcfg-core. Initial startup requires a reboot.
             nflx.core.falconSensor.secretsFile = "${inputs.core}/secrets/falcon.yaml";
+            nflx.core.falconSensor.ageKeyFile = "/var/lib/sops-nix/nixcfg-core";
             nflx.core.falconSensor.cloud = "us-2";
           }
 

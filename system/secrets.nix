@@ -1,12 +1,15 @@
 # SOPS provisioning with an existing machine identity kept outside the store.
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
+let
+  keyFile = config.nflx.core.falconSensor.ageKeyFile;
+in
 {
   environment.systemPackages = with pkgs; [ age sops ];
 
   sops = {
     age = {
-      keyFile = "/var/lib/sops-nix/key.txt";
+      inherit keyFile;
       generateKey = false; # Use your existing identity.
       sshKeyPaths = [ ];
     };
@@ -17,6 +20,6 @@
   # Manage permissions without creating, copying or replacing the private key.
   systemd.tmpfiles.rules = [
     "d /var/lib/sops-nix 0700 root root -"
-    "z /var/lib/sops-nix/key.txt 0600 root root -"
+    "z ${keyFile} 0600 root root -"
   ];
 }

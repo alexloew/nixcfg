@@ -38,21 +38,23 @@ The configuration lives in `home/editors/helix.nix`.
 - PCI and video-device inspection tools
 - Atlassian CLI and fallback Vim
 
-`system/1password.nix` enables the 1Password CLI (`op`) through the NixOS module. The desktop app is not enabled. This is an independent CLI installation, not a SOPS dependency. Vault sign-in remains user-managed; no vault credentials are stored in Nix configuration.
+`system/1password.nix` enables the 1Password CLI (`op`) and desktop app through the NixOS modules. GUI polkit integration is limited to `alexloewenthal`. Neither is a SOPS dependency. Vault sign-in remains user-managed; no vault credentials are stored in Nix configuration.
 
-Run the CLI configuration checks separately:
+Run the 1Password configuration checks separately:
 
 ```bash
 bash tests/1password.test.sh
 ```
 
-These pure checks cover CLI enablement, the absence of a GUI declaration and the system import. They do not access a vault or test SOPS.
+These pure checks cover CLI and GUI enablement, the GUI polkit owner and the system import. They do not access a vault or test SOPS.
 
 Shared Netflix modules provide organization-specific tools such as Newt, Metatron, Weep, Sourcegraph and the Netflix GitHub wrapper.
 
 ## Secret provisioning and recovery
 
-`system/secrets.nix` configures sops-nix and installs the `age` and `sops` maintenance tools. Its private age identity is the existing file at `/var/lib/sops-nix/key.txt`, referenced as a runtime path string, not a repository file or Nix store path.
+`system/secrets.nix` configures sops-nix and installs the `age` and `sops` maintenance tools. It uses `nflx.core.falconSensor.ageKeyFile`, set to `/var/lib/sops-nix/nixcfg-core` in `flake.nix`, for the shared SOPS identity and its permission rule. This is a runtime path string, not a repository file or Nix store path.
+
+Provision the matching existing private identity at that path before activation. Changing the configuration does not move, copy or create the key.
 
 - `sops.age.generateKey = false` keeps automatic key generation disabled. Provision or restore this identity separately; a new identity cannot decrypt secrets encrypted to the old one.
 - Tmpfiles rules keep the directory root-owned with mode `0700` and the existing key root-owned with mode `0600`. They do not create the key file or change its contents.
