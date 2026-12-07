@@ -6,6 +6,7 @@
 
 {
   imports = [
+    ./1password.nix
     ./boot.nix
     ./containers.nix
     ./desktop

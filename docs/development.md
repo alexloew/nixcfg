@@ -38,6 +38,8 @@ The configuration lives in `home/editors/helix.nix`.
 - PCI and video-device inspection tools
 - Atlassian CLI and fallback Vim
 
+`system/1password.nix` enables the 1Password CLI (`op`) through the NixOS module. The desktop app is not enabled. Vault sign-in and recovery-key backups remain user-managed; no vault credentials or private keys are stored in Nix configuration.
+
 Shared Netflix modules provide organization-specific tools such as Newt, Metatron, Weep, Sourcegraph and the Netflix GitHub wrapper.
 
 ## Go development
