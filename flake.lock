@@ -115,7 +115,6 @@
         "url": "https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core"
       },
       "original": {
-        "ref": "feat/falcon-sensor",
         "type": "git",
         "url": "https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core"
       }

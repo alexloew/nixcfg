@@ -30,9 +30,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Netflix corporate baseline: test Falcon from nixcfg-core PR #112.
+    # Netflix corporate baseline: Smallstep, Fleet and Falcon.
     core = {
-      url = "git+https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core?ref=feat/falcon-sensor";
+      url = "git+https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
