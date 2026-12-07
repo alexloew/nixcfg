@@ -38,7 +38,15 @@ The configuration lives in `home/editors/helix.nix`.
 - PCI and video-device inspection tools
 - Atlassian CLI and fallback Vim
 
-`system/1password.nix` enables the 1Password CLI (`op`) through the NixOS module. The desktop app is not enabled. Vault sign-in and recovery-key backups remain user-managed; no vault credentials or private keys are stored in Nix configuration.
+`system/1password.nix` enables the 1Password CLI (`op`) through the NixOS module. The desktop app is not enabled. This is an independent CLI installation, not a SOPS dependency. Vault sign-in remains user-managed; no vault credentials are stored in Nix configuration.
+
+Run the CLI configuration checks separately:
+
+```bash
+bash tests/1password.test.sh
+```
+
+These pure checks cover CLI enablement, the absence of a GUI declaration and the system import. They do not access a vault or test SOPS.
 
 Shared Netflix modules provide organization-specific tools such as Newt, Metatron, Weep, Sourcegraph and the Netflix GitHub wrapper.
 
@@ -51,15 +59,15 @@ Shared Netflix modules provide organization-specific tools such as Newt, Metatro
 - SSH host-key discovery is disabled for both age and GnuPG; only the explicit age identity is configured.
 - Keep a recovery copy in a secure vault, such as 1Password. Do not commit the private key or embed it in Nix expressions. Vault sign-in and backup remain manual.
 
-No encrypted secret files, recipient rules or `sops.secrets` entries are declared yet. Add public `age1…` recipients to `.sops.yaml` and commit only SOPS-encrypted secret files when defining the first secret. The private identity must remain outside Git and the Nix store.
+`system/secrets.nix` does not declare application secrets. Core manages the Falcon secret declarations, and `flake.nix` selects its encrypted secrets file. For additional endpoint-owned secrets, add public `age1…` recipients to a local `.sops.yaml` and commit only SOPS-encrypted files. The private identity must remain outside Git and the Nix store.
 
-Run the pure configuration checks with Nix and jq available:
+Run the endpoint SOPS policy checks with Nix and jq available:
 
 ```bash
 bash tests/secrets.test.sh
 ```
 
-These checks use stub package values and local module data; they do not fetch inputs, evaluate the complete system, build packages or read the private key. Set `NIX_INSTANTIATE` if `nix-instantiate` is not on `PATH`.
+The SOPS checks cover the local identity policy, permissions, maintenance tools and module wiring. They do not test the 1Password CLI; Core’s own tests cover Falcon behavior. Both local test suites use stub values and local module data. They do not fetch inputs, evaluate the complete system, build packages or read private keys. Set `NIX_INSTANTIATE` if `nix-instantiate` is not on `PATH`.
 
 ## Go development
 
