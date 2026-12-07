@@ -1160,7 +1160,8 @@
         "nflx-nixcfg": "nflx-nixcfg",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_6",
-        "openlogi": "openlogi"
+        "openlogi": "openlogi",
+        "sops-nix": "sops-nix"
       }
     },
     "rust-analyzer-src": {
@@ -1247,7 +1248,6 @@
     "sops-nix": {
       "inputs": {
         "nixpkgs": [
-          "core",
           "nixpkgs"
         ]
       },
