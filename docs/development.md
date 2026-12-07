@@ -42,6 +42,25 @@ The configuration lives in `home/editors/helix.nix`.
 
 Shared Netflix modules provide organization-specific tools such as Newt, Metatron, Weep, Sourcegraph and the Netflix GitHub wrapper.
 
+## Secret provisioning and recovery
+
+`system/secrets.nix` configures sops-nix and installs the `age` and `sops` maintenance tools. Its private age identity is the existing file at `/var/lib/sops-nix/key.txt`, referenced as a runtime path string, not a repository file or Nix store path.
+
+- `sops.age.generateKey = false` keeps automatic key generation disabled. Provision or restore this identity separately; a new identity cannot decrypt secrets encrypted to the old one.
+- Tmpfiles rules keep the directory root-owned with mode `0700` and the existing key root-owned with mode `0600`. They do not create the key file or change its contents.
+- SSH host-key discovery is disabled for both age and GnuPG; only the explicit age identity is configured.
+- Keep a recovery copy in a secure vault, such as 1Password. Do not commit the private key or embed it in Nix expressions. Vault sign-in and backup remain manual.
+
+No encrypted secret files, recipient rules or `sops.secrets` entries are declared yet. Add public `age1…` recipients to `.sops.yaml` and commit only SOPS-encrypted secret files when defining the first secret. The private identity must remain outside Git and the Nix store.
+
+Run the pure configuration checks with Nix and jq available:
+
+```bash
+bash tests/secrets.test.sh
+```
+
+These checks use stub package values and local module data; they do not fetch inputs, evaluate the complete system, build packages or read the private key. Set `NIX_INSTANTIATE` if `nix-instantiate` is not on `PATH`.
+
 ## Go development
 
 `home/dev/go.nix` installs Go, gopls, golangci-lint, Delve and gotools. It sets:

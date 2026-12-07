@@ -16,6 +16,7 @@
     ./nix.nix
     ./nvidia.nix
     ./openlogi.nix
+    ./secrets.nix
     ./tailscale.nix
     ./users.nix
     ./virt.nix
