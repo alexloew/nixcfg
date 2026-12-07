@@ -108,11 +108,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796616738,
-        "narHash": "sha256-mKNpiXMnlThCFDRt/1+qPtxZMYh3kLclR7d5k56M4Cs=",
-        "ref": "feat/falcon-sensor",
-        "rev": "2b1555941866cac78cfb1181b6c66da30bfc9d40",
-        "revCount": 533,
+        "lastModified": 1796623432,
+        "narHash": "sha256-Q6OP6k1YRTj9c3CU9jRm5EpMw71vwt9O8UWnwnJLups=",
+        "ref": "refs/heads/main",
+        "rev": "6649f9aeb12e634b68f737ae1783ad5114406ade",
+        "revCount": 539,
         "type": "git",
         "url": "https://netflix.ghe.com/ncselinuxdesktop/nixcfg-core"
       },
