@@ -12,6 +12,10 @@
     fh.url = "https://flakehub.com/f/DeterminateSystems/fh/*.tar.gz";
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nflx-nixcfg.url = "git+https://netflix.ghe.com/ncselinuxdesktop/nflx-nixcfg";
 
     # Dank Material Shell - Wayland desktop shell
@@ -75,6 +79,9 @@
           # Determinate Systems Nix
           determinate.nixosModules.default
           { environment.systemPackages = [ fh.packages.x86_64-linux.default ]; }
+
+          # Secret provisioning; the private age identity stays outside Nix.
+          inputs.sops-nix.nixosModules.sops
 
           # Home Manager
           home-manager.nixosModules.home-manager

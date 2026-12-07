@@ -1158,7 +1158,8 @@
         "nflx-nixcfg": "nflx-nixcfg",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_6",
-        "openlogi": "openlogi"
+        "openlogi": "openlogi",
+        "sops-nix": "sops-nix"
       }
     },
     "rust-analyzer-src": {
@@ -1240,6 +1241,26 @@
       "original": {
         "type": "git",
         "url": "https://github.com/smallstep/nur.git"
+      }
+    },
+    "sops-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796303628,
+        "narHash": "sha256-iTiR9jR4eQz71CPCpaVSbSRzKqRfwcEDDriQ+GNHLio=",
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "rev": "d797e27c9d03344ffafabb8552549441517b04df",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "type": "github"
       }
     },
     "systems": {
