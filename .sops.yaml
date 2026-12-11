@@ -1,0 +1,4 @@
+creation_rules:
+  # Only this endpoint-owned file; Core keeps its own recipients and identity.
+  - path_regex: ^secrets/ssh-authorized-keys\.enc\.json$
+    age: age1z9yrlyrhyh24r503zkvt73g37uxrsa9cs3606nqm842yl0s8eapqv6pnwr

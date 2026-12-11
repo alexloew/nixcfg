@@ -72,6 +72,35 @@ bash tests/secrets.test.sh
 
 The SOPS checks cover the local identity policy, permissions, maintenance tools and module wiring. They do not test the 1Password CLI; Core’s own tests cover Falcon behavior. Both local test suites use stub values and local module data. They do not fetch inputs, evaluate the complete system, build packages or read private keys. Set `NIX_INSTANTIATE` if `nix-instantiate` is not on `PATH`.
 
+### Encrypted SSH authorized keys
+
+`system/network.nix` imports `system/ssh-authorized-keys.nix` instead of declaring public-key strings. The allowed keys live in `secrets/ssh-authorized-keys.enc.json`, encrypted to the public age recipient in `.sops.yaml`. The removed key is not included in that payload.
+
+SSH authorization uses the existing private identity at `/var/lib/sops-nix/nixcfg.txt`, separately from Falcon's `/var/lib/sops-nix/nixcfg-core`. Provision the matching identity before activation; no key is generated, copied or replaced. Its tmpfiles rule sets `0600 root:root` without creating it.
+
+At boot and switch activation, a child process decrypts and validates the public-key records, then atomically installs `/run/nixcfg-ssh-authorized-keys/alexloewenthal`. NixOS appends this runtime key source to its normal OpenSSH key files. The file is root-owned and mode `0444`: these are **public** keys, readable by the authenticating user but not writable by that user. Neither decrypted keys nor the private identity are placed in the Nix store. Dry activation does not decrypt anything.
+
+A decryption or validation failure fails the activation snippet and removes the managed runtime file rather than preserving stale authorization. **Keep local console access and verify the identity before applying this change.** Other OpenSSH key sources are unchanged; existing sessions are not terminated. Encryption does not remove public keys from Git history or earlier system generations.
+
+Update the encrypted file using public keys on stdin; this needs no private identity and writes no plaintext file:
+
+```bash
+bash scripts/encrypt-ssh-authorized-keys.sh < /path/to/authorized-public-keys
+```
+
+Before activation, verify decryption locally. This command displays only public-key fingerprints, not key bodies or the private identity:
+
+```bash
+(
+  set -o pipefail
+  sudo env SOPS_AGE_KEY_FILE=/var/lib/sops-nix/nixcfg.txt \
+    sops decrypt --input-type json --output-type json secrets/ssh-authorized-keys.enc.json |
+    jq -ej '.authorized_keys' | ssh-keygen -l -f /dev/stdin
+)
+```
+
+Run `bash tests/ssh-authorized-keys.test.sh` for 16 pure module checks and isolated transaction fixtures. The fixtures mock crypto, key parsing and ownership; they test runtime permissions, replacement, cleanup, invalid/private-key rejection and failed encryption updates without accessing a real private identity. They do not establish that the provisioned identity can decrypt this ciphertext.
+
 ## Go development
 
 `home/dev/go.nix` installs Go, gopls, golangci-lint, Delve and gotools. It sets:
@@ -85,7 +114,9 @@ GOBIN=$HOME/go/bin
 
 ## Herdr
 
-`home/dev/herdr.nix` installs Herdr from its flake and declares `~/.config/herdr/config.toml` through Home Manager. Settings use the Kanagawa theme, priority sorting, pane-border agent labels, symbol status indicators and terminal toasts, with sound and onboarding disabled.
+`home/dev/herdr.nix` installs the patched Herdr TUI from its flake, plus Herdr Core (`hc` / `herdr-core`) and Herdr Desktop from pinned nixpkgs. Core is version `0.1.18` at the current pin; adding it does not update inputs or run the upstream installer. The module also declares `~/.config/herdr/config.toml` through Home Manager. Settings use the Kanagawa theme, priority sorting, pane-border agent labels, symbol status indicators and terminal toasts, with sound and onboarding disabled.
+
+An existing manual Core installation under `~/.local/bin` may take precedence over the managed package. Check with `type -a hc herdr-core` after activation. This configuration does not delete or modify manual installations; update the managed package through reviewed Nix changes, not `hc update`. Run `bash tests/herdr.test.sh` for seven pure checks covering package coexistence, the wrapper-detection patch and the existing agent integrations.
 
 Edit settings in `home/dev/herdr.nix`, then build and activate as described in [`operations.md`](operations.md). The managed file is a read-only Nix-store symlink, so Herdr's settings UI cannot save changes to it. Sessions, snapshots, sockets, logs and plugin state remain writable and unmanaged.
 
