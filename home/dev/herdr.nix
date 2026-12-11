@@ -1,7 +1,7 @@
 # Herdr CLI - terminal workspace manager / multiplexer for AI coding agents.
 # Keep the CLI on its upstream flake for the local patch below.
 # https://github.com/ogulcancelik/herdr
-# Herdr Desktop is installed separately from nixpkgs as herdr-desktop.
+# Desktop and Core (hc) come from the existing pinned nixpkgs.
 #
 # Local patch: agent-detection for wrapped launchers. Our `claude` runs inside
 # a bubblewrap sandbox (`bwrap … -- claude`) and execs a version-named binary
@@ -20,6 +20,7 @@ in
 {
   home.packages = [
     herdr
+    pkgs.herdr-core
     pkgs.herdr-desktop
   ];
 
